@@ -169,6 +169,11 @@
           <button class="link-btn" id="change-photo">Cambiar foto</button>
         </div>
 
+        <div class="panel-tabs" role="tablist" aria-label="Panel" id="panel-tabs" hidden>
+          <button type="button" role="tab" class="panel-tab" data-ptab="settings" id="ptab-settings" aria-controls="settings" aria-selected="false">Ajustes</button>
+          <button type="button" role="tab" class="panel-tab" data-ptab="results" id="ptab-results" aria-controls="results" aria-selected="true">Resultado</button>
+        </div>
+
         <form id="settings" class="settings" novalidate>
           <fieldset class="block">
             <legend class="block-t">Nivel de detalle</legend>
@@ -231,8 +236,10 @@
             </div>
           </fieldset>
 
-          <fieldset class="block" id="detail-block">
-            <legend class="block-t">Detalles importantes</legend>
+          <details class="block group" id="detail-group">
+            <summary><span class="group-t">Caras y detalles</span><span class="group-s" id="detail-sum">Caras cuidadas, persona con más detalle.</span></summary>
+          <fieldset class="group-body" id="detail-block">
+            <legend class="visually-hidden">Caras y detalles</legend>
             <label class="check check-first">
               <input type="checkbox" id="faces-on" checked>
               <span>Cuidar las caras: zonas más pequeñas, ojos, cejas, nariz y boca protegidos y colores propios para la piel</span>
@@ -268,9 +275,11 @@
               <span>Conservar automáticamente los detalles pequeños con mucho contraste (brillos, piercings)</span>
             </label>
           </fieldset>
+          </details>
 
-          <details class="block advanced" id="advanced">
-            <summary>Ajustes avanzados</summary>
+          <details class="block group" id="advanced">
+            <summary><span class="group-t">Ajustes avanzados</span><span class="group-s">Colores, tamaño de zona, suavizado y limpieza</span></summary>
+            <div class="group-body">
             <div class="slider">
               <label for="p-k">Número de colores <output id="o-k">30</output></label>
               <input type="range" id="p-k" min="6" max="64" step="1" value="30">
@@ -296,6 +305,7 @@
               <input type="range" id="p-clean" min="0" max="3" step="1" value="1">
               <small class="field-help">Elimina puntitos sueltos.</small>
             </div>
+            </div>
           </details>
 
           <div class="block dev-engine" id="dev-engine" hidden>
@@ -306,12 +316,18 @@
             </div>
           </div>
 
-          <div class="stale" id="stale" hidden>Cambiaste los ajustes. Actualiza la plantilla para verlos.</div>
-          <button type="submit" class="btn btn-primary btn-block" id="run-btn">Crear plantilla</button>
+          <div class="run-bar">
+            <div class="stale" id="stale" hidden>Cambiaste los ajustes. Actualiza la plantilla para verlos.</div>
+            <button type="submit" class="btn btn-primary btn-block" id="run-btn">Crear plantilla</button>
+          </div>
         </form>
 
         <section class="results" id="results" hidden aria-live="polite">
-          <h2 class="block-t">Tu plantilla</h2>
+          <div class="stale stale-r" id="stale-r" hidden>
+            <span>Cambiaste los ajustes y esta plantilla aún no los tiene.</span>
+            <button type="button" class="btn btn-primary btn-sm" id="stale-run">Actualizar plantilla</button>
+          </div>
+
           <dl class="stats">
             <div><dt>Zonas para pintar</dt><dd id="s-zones">—</dd></div>
             <div><dt>Colores</dt><dd id="s-colors">—</dd></div>
@@ -319,48 +335,76 @@
             <div><dt>Pintura total</dt><dd id="s-paint">—</dd></div>
             <div class="stat-wide"><dt>Fidelidad con la foto</dt><dd id="s-fid">—</dd></div>
           </dl>
-          <p class="field-help" id="s-fid-help"></p>
-          <p class="field-help" id="s-note"></p>
+          <details class="more">
+            <summary>Cómo se calculó</summary>
+            <p class="field-help" id="s-fid-help"></p>
+            <p class="field-help" id="s-note"></p>
+          </details>
 
-          <h3 class="sub-t" id="style-label">Estilo de la plantilla</h3>
-          <div class="seg seg-wide seg-2rows" role="group" aria-labelledby="style-label">
-            <button type="button" class="seg-btn" data-tstyle="numbers" aria-pressed="true">Con números</button>
-            <button type="button" class="seg-btn" data-tstyle="small">Números discretos</button>
-            <button type="button" class="seg-btn" data-tstyle="none">Solo contornos</button>
-            <button type="button" class="seg-btn" data-tstyle="sketch">Boceto</button>
-          </div>
-          <p class="field-help" id="tstyle-help">La plantilla clásica: cada zona lleva el número de su color.</p>
+          <section class="r-block" aria-labelledby="style-label">
+            <h3 class="sub-t" id="style-label">Estilo de la plantilla</h3>
+            <div class="seg seg-wide seg-2rows" role="group" aria-labelledby="style-label">
+              <button type="button" class="seg-btn" data-tstyle="numbers" aria-pressed="true">Con números</button>
+              <button type="button" class="seg-btn" data-tstyle="small">Números discretos</button>
+              <button type="button" class="seg-btn" data-tstyle="none">Solo contornos</button>
+              <button type="button" class="seg-btn" data-tstyle="sketch">Boceto</button>
+            </div>
+            <p class="field-help" id="tstyle-help">La plantilla clásica: cada zona lleva el número de su color.</p>
+          </section>
 
-          <h3 class="sub-t" id="layer-label">Pintar por capas</h3>
-          <div class="seg seg-wide" role="group" aria-labelledby="layer-label">
-            <button type="button" class="seg-btn" data-layer="all" aria-pressed="true">Todo junto</button>
-            <button type="button" class="seg-btn" data-layer="base">1. Base</button>
-            <button type="button" class="seg-btn" data-layer="detail">2. Detalles</button>
-          </div>
-          <p class="field-help" id="layer-help">Una sola plantilla con todo. Elige 1 o 2 para ver la plantilla dividida en dos capas.</p>
+          <section class="r-block" aria-labelledby="opt-label">
+            <h3 class="sub-t" id="opt-label">Opciones</h3>
+            <div class="option">
+              <label class="switch">
+                <input type="checkbox" id="layers-on" role="switch">
+                <span class="switch-ui" aria-hidden="true"></span>
+                <span class="switch-t"><strong>Pintar por capas</strong><small>Primero una base con las formas grandes; cuando seque, los detalles encima.</small></span>
+              </label>
+              <div class="option-body" id="layer-body" hidden>
+                <div class="seg seg-wide" role="group" aria-label="Capa que se ve">
+                  <button type="button" class="seg-btn" data-layer="base" aria-pressed="true">Capa 1 · base</button>
+                  <button type="button" class="seg-btn" data-layer="detail">Capa 2 · detalles</button>
+                </div>
+                <p class="field-help" id="layer-help"></p>
+              </div>
+            </div>
+            <div class="option">
+              <label class="switch">
+                <input type="checkbox" id="pdf-zoom" role="switch">
+                <span class="switch-ui" aria-hidden="true"></span>
+                <span class="switch-t"><strong>Hojas de detalle ampliadas</strong><small>Hojas extra con las partes de números diminutos y las caras, en grande.</small></span>
+              </label>
+              <div class="option-body" id="zoom-body" hidden>
+                <p class="field-help" id="zoom-help"></p>
+              </div>
+            </div>
+          </section>
 
-          <h3 class="sub-t">Descargar en PDF</h3>
-          <div class="seg seg-wide" role="group" aria-label="Formato de impresión">
-            <button type="button" class="seg-btn" data-paper="full" aria-pressed="true">Tamaño real</button>
-            <button type="button" class="seg-btn" data-paper="a4">Hojas A4</button>
-            <button type="button" class="seg-btn" data-paper="letter">Hojas Carta</button>
-          </div>
-          <p class="field-help" id="paper-help">Una hoja del tamaño del lienzo, para llevar a una imprenta.</p>
-          <div class="checks">
-            <label class="check"><input type="checkbox" id="pdf-template" checked><span>Plantilla</span></label>
-            <label class="check"><input type="checkbox" id="pdf-color" checked><span>Vista coloreada</span></label>
-            <label class="check"><input type="checkbox" id="pdf-legend" checked><span>Leyenda</span></label>
-            <label class="check"><input type="checkbox" id="pdf-zoom" checked><span>Hojas de detalle ampliadas</span></label>
-          </div>
-          <p class="field-help" id="zoom-help"></p>
-          <button class="btn btn-primary btn-block" id="dl-pdf">Descargar PDF</button>
+          <section class="r-block" aria-labelledby="pdf-label">
+            <h3 class="sub-t" id="pdf-label">Descargar en PDF</h3>
+            <div class="seg seg-wide" role="group" aria-label="Formato de impresión">
+              <button type="button" class="seg-btn" data-paper="full" aria-pressed="true">Tamaño real</button>
+              <button type="button" class="seg-btn" data-paper="a4">Hojas A4</button>
+              <button type="button" class="seg-btn" data-paper="letter">Hojas Carta</button>
+            </div>
+            <p class="field-help" id="paper-help">Una hoja del tamaño del lienzo, para llevar a una imprenta.</p>
+            <div class="checks" role="group" aria-label="Qué incluir">
+              <label class="check"><input type="checkbox" id="pdf-template" checked><span>Plantilla</span></label>
+              <label class="check"><input type="checkbox" id="pdf-color" checked><span>Vista coloreada</span></label>
+              <label class="check"><input type="checkbox" id="pdf-legend" checked><span>Leyenda</span></label>
+            </div>
+            <p class="field-help pdf-sum" id="pdf-sum"></p>
+            <button class="btn btn-primary btn-block" id="dl-pdf">Descargar PDF</button>
+          </section>
 
-          <h3 class="sub-t">Descargar imágenes PNG</h3>
-          <div class="png-row">
-            <button class="btn btn-secondary btn-sm" data-png="template">Plantilla</button>
-            <button class="btn btn-secondary btn-sm" data-png="color">Coloreada</button>
-            <button class="btn btn-secondary btn-sm" data-png="legend">Leyenda</button>
-          </div>
+          <section class="r-block" aria-labelledby="png-label">
+            <h3 class="sub-t" id="png-label">Descargar imágenes PNG</h3>
+            <div class="png-row">
+              <button class="btn btn-secondary btn-sm" data-png="template">Plantilla</button>
+              <button class="btn btn-secondary btn-sm" data-png="color">Coloreada</button>
+              <button class="btn btn-secondary btn-sm" data-png="legend">Leyenda</button>
+            </div>
+          </section>
         </section>
       </aside>
     </section>

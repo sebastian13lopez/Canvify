@@ -1,6 +1,6 @@
 /* Canvify — service worker: guarda la app para que funcione sin conexión.
    Cambia VERSION cada vez que publiques cambios para que los celulares descarguen la nueva versión. */
-const VERSION = 'canvify-v11';
+const VERSION = 'canvify-v12';
 const FILES = [
   './',
   './index.html',

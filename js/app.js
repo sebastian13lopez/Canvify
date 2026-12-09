@@ -89,6 +89,17 @@
   $('#progress-cancel').addEventListener('click', () => { cancelWorker(); hideProgress(); toast('Proceso cancelado.'); });
 
   /* ---------- pasos ---------- */
+  // Panel lateral: "Ajustes" o "Resultado y descargas" (este solo existe cuando hay plantilla).
+  function setPanel(which) {
+    const has = !!st.result && !$('.tab[data-tab="template"]').disabled;
+    if (!has) which = 'settings';
+    $('#panel-tabs').hidden = !has;
+    $('#settings').hidden = which !== 'settings';
+    $('#results').hidden = which !== 'results';
+    $$('[data-ptab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.ptab === which)));
+    st.panel = which;
+    setStep(which === 'results' ? 3 : 2);
+  }
   function setStep(n) {
     $$('.steps li').forEach((li) => {
       const s = +li.dataset.step;
@@ -149,12 +160,12 @@
     $('#photo-name').textContent = st.photoName;
     $('#view-upload').hidden = true;
     $('#view-work').hidden = false;
-    $('#results').hidden = true;
     updateMaskState();
     syncControls();
     relayout(true);
     setTab('photo');
-    setStep(2);
+    $('#stale-r').hidden = true;
+    setPanel('settings');
     if (Math.max(sw, sh) < 900) toast('La foto es pequeña: el resultado tendrá menos detalle.', 4500);
     window.scrollTo(0, 0);
     findFaces();
@@ -392,6 +403,7 @@
     inputs.min.value = st.params.minArea; $('#o-min').textContent = st.params.minArea + ' px';
     $$('[data-smooth]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.smooth === String(st.params.smooth))));
     $$('[data-detail]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.detail === st.params.detail)));
+    updateDetailSum();
     $$('[data-engine]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.engine === st.params.engine)));
     inputs.clean.value = st.params.clean; $('#o-clean').textContent = CLEAN_T[st.params.clean];
     $$('input[name="level"]').forEach((r) => { r.checked = r.value === st.level; });
@@ -417,11 +429,12 @@
     if (!st.result) return;
     st.dirty = true;
     $('#stale').hidden = false;
+    $('#stale-r').hidden = false;
     $('#run-btn').textContent = 'Actualizar plantilla';
     if (geometry) {
       // El recorte cambió: los resultados anteriores ya no coinciden con la foto.
       ['template', 'color', 'compare', 'legend'].forEach((t) => { $(`.tab[data-tab="${t}"]`).disabled = true; });
-      $('#results').hidden = true;
+      setPanel('settings');
       setTab('photo');
     }
   }
@@ -441,6 +454,7 @@
     if (st.params.smooth !== 'auto') st.level = 'custom';
     syncControls(); markDirty();
   }));
+  $('#detail-block').addEventListener('change', updateDetailSum);
   $$('[data-detail]').forEach((b) => b.addEventListener('click', () => { st.params.detail = +b.dataset.detail; syncControls(); markDirty(); }));
   $$('[data-engine]').forEach((b) => b.addEventListener('click', () => { st.params.engine = b.dataset.engine; syncControls(); markDirty(); }));
   // Interruptor de desarrollo: abre la app con ?dev=1 para elegir el motor anterior y comparar.
@@ -801,7 +815,18 @@
     st.maskUsed = maskHasPaint();
     const el = $('#mask-state');
     el.textContent = st.maskUsed ? 'Detalles marcados' : 'Nada marcado';
+    if (st.params) updateDetailSum();
     el.classList.toggle('on', st.maskUsed);
+  }
+  // Resumen del grupo "Caras y detalles" cuando está cerrado.
+  function updateDetailSum() {
+    const p = [];
+    p.push($('#faces-on').checked ? 'Caras cuidadas' : 'Sin cuidar caras');
+    if ($('#ai-subject').checked) p.push('persona con más detalle');
+    if ($('#ai-sharp').checked) p.push('limpieza con IA');
+    if (st.maskUsed) p.push('detalles marcados');
+    p.push('conservar ' + ['bajo', 'medio', 'alto'][st.params.detail]);
+    $('#detail-sum').textContent = p.join(', ') + '.';
   }
   function setBrushing(on) {
     brushing = on;
@@ -1070,11 +1095,23 @@
     if (!R) return;
     const Z = (st.zoom = zoomFor(R));
     const on = $('#pdf-zoom').checked;
+    $('#zoom-body').hidden = !on;
+    const paper = st.paper === 'letter' ? 'Carta' : 'A4';
     $('#zoom-help').textContent = !Z
-      ? 'Esta plantilla no tiene partes tan pequeñas: no hacen falta hojas ampliadas.'
-      : `${Z.areas.length} ${Z.areas.length === 1 ? 'hoja' : 'hojas'} ${st.paper === 'letter' ? 'Carta' : 'A4'} ampliadas ×${Z.mag.toLocaleString('es', { maximumFractionDigits: 1 })}` +
-        `${Z.areas.some((a) => a.face) ? ', con las caras' : ''}, para las partes con números diminutos` +
-        `${on ? ' (marcadas con letras en la plantilla)' : ''}.` + (Z.left > 20 ? ` Quedan ${Z.left} números pequeños fuera de ellas.` : '');
+      ? 'Esta plantilla no tiene partes tan pequeñas, así que no hacen falta hojas ampliadas.'
+      : `${Z.areas.length} ${Z.areas.length === 1 ? 'hoja' : 'hojas'} ${paper} ampliadas ×${Z.mag.toLocaleString('es', { maximumFractionDigits: 1 })}` +
+        `${Z.areas.some((a) => a.face) ? ', con las caras' : ''}. En la plantilla se ven marcadas con las letras ${Z.areas[0].label} a ${Z.areas[Z.areas.length - 1].label}.` +
+        (Z.left > 20 ? ` Quedan ${Z.left} números pequeños fuera de ellas.` : '');
+    updatePdfSum();
+  }
+  // Resumen de lo que traerá el PDF con las opciones activas.
+  function updatePdfSum() {
+    const R = st.result;
+    if (!R) return;
+    const parts = [];
+    if (st.layer !== 'all') parts.push('las dos capas con instrucciones');
+    if ($('#pdf-zoom').checked && st.zoom && $('#pdf-template').checked) parts.push(`${st.zoom.areas.length} ${st.zoom.areas.length === 1 ? 'hoja ampliada' : 'hojas ampliadas'}`);
+    $('#pdf-sum').textContent = parts.length ? `También incluye ${parts.join(' y ')}.` : '';
   }
   // Marcas de las hojas ampliadas sobre la vista de la plantilla (k = px por mm).
   function drawZoomMarks(g, k, ox, oy) {
@@ -1142,11 +1179,12 @@
       hideProgress();
       st.dirty = false;
       $('#stale').hidden = true;
+      $('#stale-r').hidden = true;
       $('#run-btn').textContent = 'Actualizar plantilla';
       ['template', 'color', 'compare', 'legend'].forEach((t) => { $(`.tab[data-tab="${t}"]`).disabled = false; });
-      $('#results').hidden = false;
+      setPanel('results');
+      $('#panel').scrollTop = 0;
       setTab('template');
-      setStep(3);
       if (window.innerWidth <= 900) $('#view-work').scrollIntoView({ behavior: 'smooth' });
     } catch (err) {
       hideProgress();
@@ -1166,7 +1204,7 @@
     R.summary = `Lienzo de ${fmtCm(L.page.w)} × ${fmtCm(L.page.h)} cm, ${R.palette.length} colores, ${R.stats.zones.toLocaleString('es')} zonas.`;
     // Las dos capas comparten paleta, números y forma de dibujarse con la plantilla completa.
     R.layers = null;
-    st.layer = 'all'; // cada plantilla nueva se muestra completa (y la fidelidad se mide con ella)
+    st.layer = 'all'; // la fidelidad se mide con la plantilla completa; la capa elegida se vuelve a aplicar después
     if (R.base) {
       const B = R.base;
       const Rb = { w: R.w, h: R.h, geo: B.geo, regions: B.regions, palette: R.palette, layout: L, title: R.title };
@@ -1175,11 +1213,9 @@
       Rd.placement = { items: R.placement.items.filter((it) => B.detail[it.zone]), stats: R.placement.stats };
       R.layers = { base: Rb, detail: Rd, detailZones: B.detailZones };
     }
-    $$('[data-layer]').forEach((b) => { b.disabled = !R.layers && b.dataset.layer !== 'all'; });
-    if (!R.layers) st.layer = 'all';
-    syncLayerUi(R);
+    $('#layers-on').disabled = !R.layers;
+    if (!R.layers) $('#layers-on').checked = false;
     st.result = R;
-    updateZoomHelp();
 
     paintResult(cvTpl, 'template', R, L.preview.w, L.preview.h);
     paintResult(cvCol, 'color', R, L.preview.w, L.preview.h);
@@ -1197,6 +1233,7 @@
       $('#s-fid-help').textContent = `Color: diferencia media ΔE ${num(R.fid.dE, 1)} (menos es mejor; por debajo de 3 casi no se nota). ` +
         `Formas y sombras: SSIM ${num(R.fid.ssim, 2)} (1 = idéntico). Más colores y zonas más pequeñas suben la fidelidad.`;
     }
+    applyLayer(false);
 
     const z = R.stats.zones;
     const diff = z <= 350 ? 'Fácil' : z <= 750 ? 'Media' : z <= 1300 ? 'Alta' : 'Muy alta';
@@ -1267,29 +1304,49 @@
     if (st.dirty) toast('Ojo: descargas la versión anterior. Pulsa "Actualizar plantilla" para aplicar los cambios.', 4500);
   }
 
-  function syncLayerUi(R) {
+  // Pintar por capas: interruptor + elegir qué capa se ve (y se exporta en PNG).
+  function syncLayerUi() {
+    const R = st.result, Ls = R && R.layers, on = $('#layers-on').checked && !!Ls;
+    $('#layer-body').hidden = !on;
     $$('[data-layer]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.layer === st.layer)));
-    const Ls = R && R.layers;
-    $('#layer-help').textContent = st.layer === 'all' || !Ls
-      ? 'Una sola plantilla con todo. Elige 1 o 2 para dividirla en dos capas: primero las formas grandes y después los detalles encima.'
-      : `Capa 1: ${Ls.base.regions.n.toLocaleString('es')} zonas grandes para cubrir el lienzo. Capa 2: ${Ls.detailZones.toLocaleString('es')} zonas que se pintan encima, ya seca la base. ` +
-        'El PDF trae las dos capas e instrucciones para pasar la segunda al lienzo (papel de transferencia o acetato).';
+    if (on) {
+      $('#layer-help').textContent = st.layer === 'base'
+        ? `Capa 1: ${Ls.base.regions.n.toLocaleString('es')} zonas grandes para cubrir todo el lienzo. Píntala primero y deja secar.`
+        : `Capa 2: ${Ls.detailZones.toLocaleString('es')} zonas que se pintan encima de la base seca. El PDF explica cómo pasarla al lienzo (papel de transferencia o acetato).`;
+    }
   }
-  $$('[data-layer]').forEach((b) => b.addEventListener('click', () => {
-    st.layer = b.dataset.layer;
-    syncLayerUi(st.result);
-    if (st.result) {
+  function applyLayer(repaint) {
+    const on = $('#layers-on').checked && !!(st.result && st.result.layers);
+    st.layer = on ? st.layerPick || 'base' : 'all';
+    syncLayerUi();
+    updateZoomHelp();
+    if (st.result && repaint !== false) {
       const L = st.result.layout;
-      updateZoomHelp();
       paintResult(cvTpl, 'template', st.result, L.preview.w, L.preview.h);
       paintResult(cvCol, 'color', st.result, L.preview.w, L.preview.h);
       if (st.tab !== 'template' && st.tab !== 'color') setTab('template'); else scheduleSharp();
+    } else if (st.result && st.layer !== 'all') {
+      const L = st.result.layout;
+      paintResult(cvTpl, 'template', st.result, L.preview.w, L.preview.h);
+      paintResult(cvCol, 'color', st.result, L.preview.w, L.preview.h);
+      scheduleSharp();
     }
-  }));
+  }
+  $('#layers-on').addEventListener('change', () => applyLayer());
+  $$('[data-layer]').forEach((b) => b.addEventListener('click', () => { st.layerPick = b.dataset.layer; applyLayer(); }));
   $('#pdf-zoom').addEventListener('change', () => {
     updateZoomHelp();
     if (st.result) { const L = st.result.layout; paintResult(cvTpl, 'template', st.result, L.preview.w, L.preview.h); scheduleSharp(); }
   });
+  ['#pdf-template', '#pdf-color', '#pdf-legend'].forEach((id) => $(id).addEventListener('change', updatePdfSum));
+  $$('[data-ptab]').forEach((b) => b.addEventListener('click', () => {
+    setPanel(b.dataset.ptab);
+    $('#panel').scrollTop = 0;
+    // En el celular el panel va debajo de la imagen: volver al inicio de la pestaña.
+    const meta = $('.photo-meta');
+    if (window.innerWidth <= 900 && meta.getBoundingClientRect().top < 0) meta.scrollIntoView({ block: 'start' });
+  }));
+  $('#stale-run').addEventListener('click', () => $('#run-btn').click());
 
   const TSTYLE_HELP = {
     numbers: 'La plantilla clásica: cada zona lleva el número de su color.',
