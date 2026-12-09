@@ -1424,7 +1424,28 @@ function canvifyEngine() {
     used.forEach((u, i) => { remap[u.old] = i; });
     for (let p = 0; p < N; p++) lab[p] = remap[lab[p]];
 
-    progress('Buscando dónde va cada número', 0.9);
+    progress('Buscando dónde va cada número', 0.88);
+    const R0 = regionInfo(reg, w, h, nReg, lab, m.params.maxEmPx || 12);
+    const zonesPerColor = new Int32Array(used.length);
+    for (let r = 0; r < nReg; r++) zonesPerColor[R0.label[r]]++;
+    const palette = used.map((u, i) => ({ rgb: u.rgb, lab: u.lab, pixels: u.pixels, zones: zonesPerColor[i] }));
+    const geo = traceGeometry(reg, w, h, nReg, 0.55);
+    // Capa base para pintar por capas: la misma paleta, solo las formas grandes.
+    progress('Preparando la capa base', 0.93);
+    const B = baseLayer(lab, reg, nReg, w, h, used, m.params);
+    progress('Listo', 1);
+    const transfer = [R0.x.buffer, R0.y.buffer, R0.r.buffer, R0.label.buffer, R0.size.buffer, R0.fit.buffer, ...geoTransfer(geo)];
+    transfer.push(B.regions.x.buffer, B.regions.y.buffer, B.regions.r.buffer, B.regions.label.buffer, B.regions.size.buffer, B.regions.fit.buffer, B.detail.buffer, ...geoTransfer(B.geo));
+    post({
+      type: 'result', id: m.id, w, h, palette,
+      regions: R0, geo, base: B,
+      stats: Object.assign({ initialZones: o.initialZones, zones: nReg, keptDetails: o.kept, ms: Math.round(performance.now() - o.t0) }, o.extra),
+    }, transfer);
+  }
+
+  // Punto interior (el más alejado del borde), color, tamaño y ajuste del número de cada zona.
+  function regionInfo(reg, w, h, nReg, lab, maxEm) {
+    const N = w * h;
     const dist = distanceMap(reg, w, h);
     const rx = new Float32Array(nReg), ry = new Float32Array(nReg), rr = new Float32Array(nReg).fill(-1);
     const rl = new Uint8Array(nReg), rs = new Int32Array(nReg);
@@ -1433,19 +1454,37 @@ function canvifyEngine() {
       rs[r]++;
       if (dist[p] > rr[r]) { rr[r] = dist[p]; rx[r] = (p % w) + 0.5; ry[r] = ((p / w) | 0) + 0.5; rl[r] = lab[p]; }
     }
-    const zonesPerColor = new Int32Array(used.length);
-    for (let r = 0; r < nReg; r++) zonesPerColor[rl[r]]++;
-    progress('Ajustando el tamaño de los números', 0.94);
-    const fit = boxFit(reg, w, h, dist, nReg, rx, ry, rr, rl, (m.params.maxEmPx || 12));
-    const palette = used.map((u, i) => ({ rgb: u.rgb, lab: u.lab, pixels: u.pixels, zones: zonesPerColor[i] }));
-    const geo = traceGeometry(reg, w, h, nReg, 0.55);
-    progress('Listo', 1);
-    post({
-      type: 'result', id: m.id, w, h, palette,
-      regions: { x: rx, y: ry, r: rr, fit, label: rl, size: rs, n: nReg },
-      geo,
-      stats: Object.assign({ initialZones: o.initialZones, zones: nReg, keptDetails: o.kept, ms: Math.round(performance.now() - o.t0) }, o.extra),
-    }, [rx.buffer, ry.buffer, rr.buffer, rl.buffer, rs.buffer, fit.buffer, ...geoTransfer(geo)]);
+    const fit = boxFit(reg, w, h, dist, nReg, rx, ry, rr, rl, maxEm);
+    return { x: rx, y: ry, r: rr, fit, label: rl, size: rs, n: nReg };
+  }
+
+  /* Capa 1 (base): las zonas pequeñas se funden con sus vecinas hasta quedar solo las formas
+   * grandes, con los mismos colores. Capa 2 (detalles): las zonas de la plantilla completa cuyo
+   * color no coincide con la base que queda debajo; son las únicas que hay que pintar encima. */
+  function baseLayer(lab, reg, nReg, w, h, used, params) {
+    const N = w * h, K = used.length;
+    const scale = Math.max(w, h) / 1600, areaScale = scale * scale;
+    const pal = { L: used.map((u) => u.lab[0]), A: used.map((u) => u.lab[1]), B: used.map((u) => u.lab[2]) };
+    let bl = modeFilter(lab, w, h, K, Math.max(2, Math.round(2 * scale)), null);
+    const minA = Math.max(250, (params.minArea || 25) * 10) * areaScale;
+    const opt = { minArea: minA, protFactor: 1, mask: null, pin: null, reshape: true, keepDetails: false, keepAbs: 0, contrast: 999, contrastProt: 999 };
+    bl = mergeSmall(components(bl, w, h), w, h, pal, opt).lab;
+    // Tiras finas que quedaron (menos de ~3 mm de ancho en un lienzo típico).
+    const cc2 = components(bl, w, h);
+    const d2 = distanceMap(cc2.reg, w, h), rmax = new Float32Array(cc2.n);
+    for (let p = 0; p < N; p++) { const r = cc2.reg[p]; if (d2[p] > rmax[r]) rmax[r] = d2[p]; }
+    const force = new Uint8Array(cc2.n);
+    for (let r = 0; r < cc2.n; r++) if (rmax[r] <= 2.5 * scale && cc2.sizes[r] < minA * 10) force[r] = 1;
+    bl = mergeSmall(cc2, w, h, pal, Object.assign({}, opt, { force })).lab;
+    const cc3 = components(bl, w, h);
+    const info = regionInfo(cc3.reg, w, h, cc3.n, bl, params.maxEmPx || 12);
+    const geo = traceGeometry(cc3.reg, w, h, cc3.n, 0.55);
+    const diffPx = new Int32Array(nReg), size = new Int32Array(nReg);
+    for (let p = 0; p < N; p++) { const r = reg[p]; size[r]++; if (bl[p] !== lab[p]) diffPx[r]++; }
+    const detail = new Uint8Array(nReg);
+    let nd = 0;
+    for (let r = 0; r < nReg; r++) if (diffPx[r] * 2 > size[r]) { detail[r] = 1; nd++; }
+    return { regions: info, geo, detail, detailZones: nd };
   }
 
   /* ---------- E) contornos vectoriales ----------

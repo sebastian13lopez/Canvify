@@ -37,9 +37,11 @@
     sink.close();
   }
 
-  // Todos los bordes, cada uno una vez (plantilla).
-  function strokeAll(sink, g) {
+  // Todos los bordes, cada uno una vez (plantilla). Con only (capa de detalles), solo los bordes
+  // que tocan alguna de esas zonas.
+  function strokeAll(sink, g, only) {
     for (let c = 0; c < g.nChains; c++) {
+      if (only && !((g.cl[c] >= 0 && only[g.cl[c]]) || (g.cr[c] >= 0 && only[g.cr[c]]))) continue;
       if (g.cc[c]) loop(sink, g, c);
       else chain(sink, g, c * 2, true);
     }
@@ -67,7 +69,7 @@
     if (R._paths) return R._paths;
     const g = R.geo;
     const all = new Path2D();
-    strokeAll(path2dSink(all), g);
+    strokeAll(path2dSink(all), g, R.only);
     const byColor = R.palette.map(() => new Path2D());
     const lab = R.regions.label;
     for (let r = 0; r < R.regions.n; r++) regionRings(path2dSink(byColor[lab[r]]), g, r);
@@ -123,7 +125,7 @@
     const out = [];
     const lw = LINE_MM / mmPerWork;
     out.push('0.549 G', `${(Math.round(lw * 1000) / 1000)} w`, '1 J', '1 j');
-    strokeAll(pdfSink(out, R.h), R.geo);
+    strokeAll(pdfSink(out, R.h), R.geo, R.only);
     out.push('S');
     return out.join('\n');
   }

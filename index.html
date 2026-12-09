@@ -331,6 +331,14 @@
           </div>
           <p class="field-help" id="tstyle-help">La plantilla clásica: cada zona lleva el número de su color.</p>
 
+          <h3 class="sub-t" id="layer-label">Pintar por capas</h3>
+          <div class="seg seg-wide" role="group" aria-labelledby="layer-label">
+            <button type="button" class="seg-btn" data-layer="all" aria-pressed="true">Todo junto</button>
+            <button type="button" class="seg-btn" data-layer="base">1. Base</button>
+            <button type="button" class="seg-btn" data-layer="detail">2. Detalles</button>
+          </div>
+          <p class="field-help" id="layer-help">Una sola plantilla con todo. Elige 1 o 2 para ver la plantilla dividida en dos capas.</p>
+
           <h3 class="sub-t">Descargar en PDF</h3>
           <div class="seg seg-wide" role="group" aria-label="Formato de impresión">
             <button type="button" class="seg-btn" data-paper="full" aria-pressed="true">Tamaño real</button>
@@ -342,7 +350,9 @@
             <label class="check"><input type="checkbox" id="pdf-template" checked><span>Plantilla</span></label>
             <label class="check"><input type="checkbox" id="pdf-color" checked><span>Vista coloreada</span></label>
             <label class="check"><input type="checkbox" id="pdf-legend" checked><span>Leyenda</span></label>
+            <label class="check"><input type="checkbox" id="pdf-zoom" checked><span>Hojas de detalle ampliadas</span></label>
           </div>
+          <p class="field-help" id="zoom-help"></p>
           <button class="btn btn-primary btn-block" id="dl-pdf">Descargar PDF</button>
 
           <h3 class="sub-t">Descargar imágenes PNG</h3>

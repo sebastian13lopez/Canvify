@@ -60,6 +60,11 @@ Si editas archivos y vuelves a publicar, sube el número de `VERSION` en `sw.js`
 - **Fotos pequeñas:** se trabajan siempre a resolución completa (hasta ×4), así los contornos salen
   finos. Con *Limpiar con IA* (apagado por defecto) la ampliación la hace Real-ESRGAN, que quita el
   ruido y los cuadritos del JPEG; se ejecuta en la tarjeta gráfica con WebGPU (`js/upscale.js`).
+- **Pintar por capas:** *1. Base* reúne solo las formas grandes (mismos colores) para cubrir el
+  lienzo; *2. Detalles* trae solo las zonas que cambian encima. El PDF incluye las dos capas y cómo
+  pasar la segunda al lienzo ya pintado (papel de transferencia o acetato).
+- **Hojas de detalle ampliadas:** el PDF añade hojas A4/Carta con las partes de números diminutos
+  y las caras ampliadas ×2 a ×4 (letras A, B, C… en la plantilla y un mapa en cada hoja).
 - **Líneas:** grosor mínimo de 0,4 mm en el lienzo; solo el núcleo oscuro de cada línea lleva tinta.
 - **Comparar:** deslizar, lado a lado con zoom sincronizado, superponer con opacidad y mapa de
   diferencias con un botón para ir a la zona que más difiere; botones para saltar a cada cara.

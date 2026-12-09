@@ -26,7 +26,7 @@
     // Encuadre: tamaño relativo al ajuste base (1 = llenar o caber justo) y centro de la foto
     // desplazado respecto al centro del lienzo, en fracciones del lienzo.
     frame: { zoom: 1, fx: 0, fy: 0 },
-    paper: 'full', tplStyle: 'numbers', cmp: 'slide', resultVersion: 0, faces: null, facesOn: true, faceToken: 0, aiSharp: false, aiSubject: true, aiCache: {},
+    paper: 'full', tplStyle: 'numbers', cmp: 'slide', resultVersion: 0, faces: null, facesOn: true, faceToken: 0, aiSharp: false, aiSubject: true, aiCache: {}, layer: 'all',
     layout: null, result: null, dirty: false, tab: 'photo',
     lastJob: null, workerLost: false,
   };
@@ -646,7 +646,7 @@
     sharpTimer = setTimeout(drawSharp, 140);
   }
   function drawSharp() {
-    const cv = $('#cv-sharp'), R = st.result, L = st.layout;
+    const cv = $('#cv-sharp'), R = view(st.result), L = st.layout;
     if (!R || !L || R.layout !== L || !R.geo) return;
     if (st.tab !== 'template' && st.tab !== 'color') return;
     const dpr = window.devicePixelRatio || 1;
@@ -664,7 +664,10 @@
     g.setTransform(s, 0, 0, s, ox, oy);
     drawKind(g, st.tab === 'template' ? 'template' : 'color', R, s);
     g.setTransform(1, 0, 0, 1, ox, oy);
-    if (st.tab === 'template') C.exporter.drawNumbers(g, R.placement.items, (scr * L.preview.w) / L.img.w, L.img.x, L.img.y, st.tplStyle);
+    if (st.tab === 'template') {
+      C.exporter.drawNumbers(g, R.placement.items, (scr * L.preview.w) / L.img.w, L.img.x, L.img.y, st.tplStyle);
+      drawZoomMarks(g, (scr * L.preview.w) / L.img.w, L.img.x, L.img.y);
+    }
     g.restore();
     cv.hidden = false;
   }
@@ -1050,7 +1053,45 @@
     return res;
   }
   // Dibuja la plantilla o la vista coloreada (curvas con antialias) en un canvas de W×H px.
-  function paintResult(cv, kind, R, W, H) {
+  // Capa que se está viendo: la plantilla completa, la base (capa 1) o los detalles (capa 2).
+  const view = (R) => (R && st.layer !== 'all' && R.layers ? R.layers[st.layer] : R);
+  // Caras en mm del lienzo (para las hojas ampliadas).
+  function facesMm(L) {
+    const k = L.img.w / L.crop.w;
+    return facesInCrop(L).map((f) => ({ x: L.img.x + (f.x - L.crop.x) * k, y: L.img.y + (f.y - L.crop.y) * k, w: f.w * k, h: f.h * k }));
+  }
+  // Hojas ampliadas: de la plantilla completa o, por capas, de la capa de detalles.
+  function zoomFor(R) {
+    const V = st.layer !== 'all' && R.layers ? R.layers.detail : R;
+    return C.exporter.pickZoomAreas(V, facesMm(R.layout), st.paper === 'letter' ? 'letter' : 'a4');
+  }
+  function updateZoomHelp() {
+    const R = st.result;
+    if (!R) return;
+    const Z = (st.zoom = zoomFor(R));
+    const on = $('#pdf-zoom').checked;
+    $('#zoom-help').textContent = !Z
+      ? 'Esta plantilla no tiene partes tan pequeñas: no hacen falta hojas ampliadas.'
+      : `${Z.areas.length} ${Z.areas.length === 1 ? 'hoja' : 'hojas'} ${st.paper === 'letter' ? 'Carta' : 'A4'} ampliadas ×${Z.mag.toLocaleString('es', { maximumFractionDigits: 1 })}` +
+        `${Z.areas.some((a) => a.face) ? ', con las caras' : ''}, para las partes con números diminutos` +
+        `${on ? ' (marcadas con letras en la plantilla)' : ''}.` + (Z.left > 20 ? ` Quedan ${Z.left} números pequeños fuera de ellas.` : '');
+  }
+  // Marcas de las hojas ampliadas sobre la vista de la plantilla (k = px por mm).
+  function drawZoomMarks(g, k, ox, oy) {
+    const Z = st.zoom;
+    if (!Z || !$('#pdf-zoom').checked || st.layer === 'base') return;
+    g.save();
+    g.strokeStyle = 'rgba(20,107,87,.9)'; g.fillStyle = 'rgba(20,107,87,.95)';
+    g.lineWidth = Math.max(1.5, 0.5 * k); g.setLineDash([3 * k, 2 * k]);
+    g.font = `700 ${Math.max(12, 6 * k)}px Arial, sans-serif`;
+    for (const a of Z.areas) {
+      g.strokeRect((a.x - ox) * k, (a.y - oy) * k, a.w * k, a.h * k);
+      g.fillText(a.label, (a.x - ox) * k + 2 * k, (a.y - oy) * k + 7 * k);
+    }
+    g.restore();
+  }
+  function paintResult(cv, kind, R0, W, H) {
+    const R = view(R0);
     const L = R.layout;
     cv.width = W; cv.height = H;
     const g = cv.getContext('2d');
@@ -1060,6 +1101,7 @@
     drawKind(g, kind, R, s);
     g.setTransform(1, 0, 0, 1, 0, 0);
     if (kind === 'template') C.exporter.drawNumbers(g, R.placement.items, W / L.img.w, L.img.x, L.img.y, st.tplStyle);
+    if (kind === 'template' && cv === cvTpl) drawZoomMarks(g, W / L.img.w, L.img.x, L.img.y);
     return g;
   }
   // Plantilla según el estilo elegido (con números, discretos, solo contornos o boceto) o vista coloreada.
@@ -1082,7 +1124,7 @@
       const res = await runProcess(L, inp, st.params, sub(0.2, 0.85));
       res.stats.sharp = inp.sharp;
       const R = {
-        w: res.w, h: res.h, regions: res.regions, geo: res.geo, stats: res.stats, layout: L,
+        w: res.w, h: res.h, regions: res.regions, geo: res.geo, base: res.base || null, stats: res.stats, layout: L,
         title: st.photoName.replace(/\.[^.]+$/, ''),
         palette: res.palette.map((p) => Object.assign({}, p, { hex: C.colors.rgbToHex(p.rgb), name: C.colors.colorName(p.rgb) })),
       };
@@ -1122,6 +1164,22 @@
     R.palette.forEach((p) => { const f = C.exporter.paintFor(p.pixels, total, L.img); p.ml = f.ml; p.areaCm2 = f.areaCm2; paintTotal += f.ml; });
     R.paintTotal = paintTotal;
     R.summary = `Lienzo de ${fmtCm(L.page.w)} × ${fmtCm(L.page.h)} cm, ${R.palette.length} colores, ${R.stats.zones.toLocaleString('es')} zonas.`;
+    // Las dos capas comparten paleta, números y forma de dibujarse con la plantilla completa.
+    R.layers = null;
+    st.layer = 'all'; // cada plantilla nueva se muestra completa (y la fidelidad se mide con ella)
+    if (R.base) {
+      const B = R.base;
+      const Rb = { w: R.w, h: R.h, geo: B.geo, regions: B.regions, palette: R.palette, layout: L, title: R.title };
+      Rb.placement = C.placement.placeNumbers(B.regions, mmPerPx, { x: L.img.x, y: L.img.y }, { w: L.img.w, h: L.img.h });
+      const Rd = { w: R.w, h: R.h, geo: R.geo, regions: R.regions, palette: R.palette, layout: L, title: R.title, only: B.detail };
+      Rd.placement = { items: R.placement.items.filter((it) => B.detail[it.zone]), stats: R.placement.stats };
+      R.layers = { base: Rb, detail: Rd, detailZones: B.detailZones };
+    }
+    $$('[data-layer]').forEach((b) => { b.disabled = !R.layers && b.dataset.layer !== 'all'; });
+    if (!R.layers) st.layer = 'all';
+    syncLayerUi(R);
+    st.result = R;
+    updateZoomHelp();
 
     paintResult(cvTpl, 'template', R, L.preview.w, L.preview.h);
     paintResult(cvCol, 'color', R, L.preview.w, L.preview.h);
@@ -1209,6 +1267,30 @@
     if (st.dirty) toast('Ojo: descargas la versión anterior. Pulsa "Actualizar plantilla" para aplicar los cambios.', 4500);
   }
 
+  function syncLayerUi(R) {
+    $$('[data-layer]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.layer === st.layer)));
+    const Ls = R && R.layers;
+    $('#layer-help').textContent = st.layer === 'all' || !Ls
+      ? 'Una sola plantilla con todo. Elige 1 o 2 para dividirla en dos capas: primero las formas grandes y después los detalles encima.'
+      : `Capa 1: ${Ls.base.regions.n.toLocaleString('es')} zonas grandes para cubrir el lienzo. Capa 2: ${Ls.detailZones.toLocaleString('es')} zonas que se pintan encima, ya seca la base. ` +
+        'El PDF trae las dos capas e instrucciones para pasar la segunda al lienzo (papel de transferencia o acetato).';
+  }
+  $$('[data-layer]').forEach((b) => b.addEventListener('click', () => {
+    st.layer = b.dataset.layer;
+    syncLayerUi(st.result);
+    if (st.result) {
+      const L = st.result.layout;
+      updateZoomHelp();
+      paintResult(cvTpl, 'template', st.result, L.preview.w, L.preview.h);
+      paintResult(cvCol, 'color', st.result, L.preview.w, L.preview.h);
+      if (st.tab !== 'template' && st.tab !== 'color') setTab('template'); else scheduleSharp();
+    }
+  }));
+  $('#pdf-zoom').addEventListener('change', () => {
+    updateZoomHelp();
+    if (st.result) { const L = st.result.layout; paintResult(cvTpl, 'template', st.result, L.preview.w, L.preview.h); scheduleSharp(); }
+  });
+
   const TSTYLE_HELP = {
     numbers: 'La plantilla clásica: cada zona lleva el número de su color.',
     small: 'Números pequeños y grises: se notan menos bajo pinturas claras.',
@@ -1227,6 +1309,7 @@
     $('#paper-help').textContent = st.paper === 'full'
       ? 'Una hoja del tamaño del lienzo, para llevar a una imprenta.'
       : `La plantilla se divide en hojas ${st.paper === 'a4' ? 'A4' : 'Carta'} para tu impresora, con guías para unirlas.`;
+    if (st.result) { updateZoomHelp(); const L = st.result.layout; paintResult(cvTpl, 'template', st.result, L.preview.w, L.preview.h); scheduleSharp(); }
   }));
 
   $('#dl-pdf').addEventListener('click', async () => {
@@ -1236,8 +1319,9 @@
     guardStale();
     try {
       showProgress('Preparando el PDF', 0);
-      const blob = await C.exporter.buildPdf(st.result, { paper: st.paper, include, style: st.tplStyle }, (s, p) => showProgress(s, p));
-      download(blob, `${baseName()}${st.paper === 'full' ? '' : '-' + st.paper}.pdf`);
+      const zoom = include.template && $('#pdf-zoom').checked ? zoomFor(st.result) : null;
+      const blob = await C.exporter.buildPdf(st.result, { paper: st.paper, include, style: st.tplStyle, layers: st.layer !== 'all', zoom }, (s, p) => showProgress(s, p));
+      download(blob, `${baseName()}${st.layer !== 'all' ? '-capas' : ''}${st.paper === 'full' ? '' : '-' + st.paper}.pdf`);
       hideProgress();
       toast('PDF descargado.');
     } catch (err) {
@@ -1266,7 +1350,8 @@
       }
       const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
       if (!blob) throw new Error('el navegador no pudo crear la imagen');
-      download(blob, `${baseName()}-${{ template: { numbers: 'plantilla', small: 'plantilla-discreta', none: 'contornos', sketch: 'boceto' }[st.tplStyle], color: 'coloreada', legend: 'leyenda' }[kind]}.png`);
+      const layerSfx = kind !== 'legend' && st.layer !== 'all' ? (st.layer === 'base' ? '-capa1-base' : '-capa2-detalles') : '';
+      download(blob, `${baseName()}-${{ template: { numbers: 'plantilla', small: 'plantilla-discreta', none: 'contornos', sketch: 'boceto' }[st.tplStyle], color: 'coloreada', legend: 'leyenda' }[kind]}${layerSfx}.png`);
       hideProgress();
       toast('Imagen descargada.');
     } catch (err) {

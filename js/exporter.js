@@ -172,13 +172,18 @@
     const L = R.layout;
     const doc = new C.PdfDoc('Canvify — ' + R.title);
     const want = opts.include;
-    let tplImg = null, colImg = null;
+    let colImg = null;
     const mmPerWork = L.img.w / R.w;
 
     const style = opts.style || 'numbers';
+    const tplOps = (V, mpw) => (style === 'sketch' ? C.vector.pdfSketchOps(V, mpw) : C.vector.pdfTemplateOps(V, mpw));
+    // Por capas: primero la base y luego los detalles; si no, la plantilla completa.
+    const sets = opts.layers && R.layers
+      ? [{ V: R.layers.base, label: 'Capa 1 · base' }, { V: R.layers.detail, label: 'Capa 2 · detalles' }]
+      : [{ V: R, label: '' }];
     if (want.template) {
       step('Preparando la plantilla', 0.1);
-      tplImg = doc.addForm(R.w, R.h, style === 'sketch' ? C.vector.pdfSketchOps(R, mmPerWork) : C.vector.pdfTemplateOps(R, mmPerWork));
+      for (const t of sets) t.img = doc.addForm(R.w, R.h, tplOps(t.V, mmPerWork));
     }
     if (want.color) {
       step('Preparando la vista coloreada', 0.4);
@@ -186,18 +191,22 @@
     }
     step('Armando el PDF', 0.7);
 
-    const items = R.placement.items;
+    const guidePaper = opts.paper === 'full' ? PAPERS.a4 : PAPERS[opts.paper];
+    if (want.template && opts.layers && R.layers) layersGuide(doc, R, guidePaper);
     if (opts.paper === 'full') {
-      if (tplImg) {
+      if (want.template) for (const t of sets) {
         const p = doc.addPage(L.page.w, L.page.h);
-        p.form(tplImg, L.img.x, L.img.y, L.img.w, L.img.h);
-        numbersOnPage(p, items, 0, 0, style);
+        p.form(t.img, L.img.x, L.img.y, L.img.w, L.img.h);
+        numbersOnPage(p, t.V.placement.items, 0, 0, style);
+        if (t.label) p.text(t.label, 4, 6, 9, { bold: true, color: [107, 115, 131] });
       }
+      if (want.template && opts.zoom) zoomPages(doc, opts.zoom, tplOps, style, guidePaper);
       if (colImg) doc.addPage(L.page.w, L.page.h).form(colImg, L.img.x, L.img.y, L.img.w, L.img.h);
       if (want.legend) legendPages(doc, R, PAPERS.a4);
     } else {
       const base = PAPERS[opts.paper];
-      if (tplImg) tiledTemplate(doc, R, base, tplImg, style);
+      if (want.template) for (const t of sets) tiledTemplate(doc, t.V, base, t.img, style, t.label);
+      if (want.template && opts.zoom) zoomPages(doc, opts.zoom, tplOps, style, base);
       if (colImg) {
         const paper = L.page.w > L.page.h ? { w: base.h, h: base.w } : base;
         const p = doc.addPage(paper.w, paper.h);
@@ -216,7 +225,8 @@
   }
 
   /* ---------- F) plantilla dividida en hojas ---------- */
-  function tiledTemplate(doc, R, base, tplImg, style) {
+  function tiledTemplate(doc, R, base, tplImg, style, label) {
+    const pre = label ? label + ': ' : '';
     const L = R.layout;
     const m = 8, foot = 7, ov = 10; // margen, pie, solapa (mm)
     const plan = (paper) => {
@@ -233,7 +243,7 @@
     {
       const paper = P.paper;
       const p = doc.addPage(paper.w, paper.h);
-      p.text('Cómo unir las hojas', 16, 22, 18, { bold: true, color: [28, 35, 51] });
+      p.text(pre + 'cómo unir las hojas', 16, 22, 18, { bold: true, color: [28, 35, 51] });
       p.text(`Lienzo de ${cmLabel(L.page.w)} × ${cmLabel(L.page.h)} cm en ${total} hojas ${base.name} (${P.rows} filas y ${P.cols} columnas).`, 16, 31, 10, { color: [75, 84, 104] });
       p.text('1. Imprime al 100 % (tamaño real), sin "ajustar a la página".', 16, 40, 10, { color: [75, 84, 104] });
       p.text('2. Cada hoja comparte 1 cm con la siguiente (zona punteada): superpón esa franja y pega con cinta.', 16, 46, 10, { color: [75, 84, 104] });
@@ -281,12 +291,127 @@
           p.line(x - sx * 1, y, x - sx * 1 - sx * cm, y);
           p.line(x, y - sy * 1, x, y - sy * 1 - sy * cm);
         });
-        p.text(`Hoja ${k} de ${total}: fila ${r + 1}, columna ${c + 1}`, m, paper.h - m - 1, 8.5, { bold: true, color: [75, 84, 104] });
-        p.text(`Canvify, lienzo ${cmLabel(L.page.w)} × ${cmLabel(L.page.h)} cm. Imprime al 100 %.`, m + 70, paper.h - m - 1, 8, { color: [107, 115, 131] });
+        p.text(`${pre}hoja ${k} de ${total}: fila ${r + 1}, columna ${c + 1}`, m, paper.h - m - 1, 8.5, { bold: true, color: [75, 84, 104] });
+        p.text(`Canvify, lienzo ${cmLabel(L.page.w)} × ${cmLabel(L.page.h)} cm. Imprime al 100 %.`, m + (pre ? 100 : 70), paper.h - m - 1, 8, { color: [107, 115, 131] });
         k++;
       }
     }
   }
 
-  C.exporter = { drawNumbers, legendCanvas, buildPdf, paintFor, mlText, pxFor, PAPERS };
+  /* ---------- pintar por capas: instrucciones ---------- */
+  function layersGuide(doc, R, paper) {
+    const p = doc.addPage(paper.w, paper.h);
+    const m = 16, t = (s, y, o) => p.text(s, m, y, (o && o.size) || 10, Object.assign({ color: [75, 84, 104] }, o));
+    t('Pintar por capas', 24, { size: 18, bold: true, color: [28, 35, 51] });
+    t(`Capa 1, base: ${R.layers.base.regions.n.toLocaleString('es')} zonas grandes. Capa 2, detalles: ${R.layers.detailZones.toLocaleString('es')} zonas que van encima.`, 33);
+    t('Las dos usan los mismos números y la misma leyenda de colores.', 39);
+    t('1. Pasa la capa 1 al lienzo y pinta todas sus zonas. Deja secar bien.', 50, { size: 11, color: [28, 35, 51] });
+    t('2. Pasa la capa 2 encima de la pintura seca. Dos formas de hacerlo:', 58, { size: 11, color: [28, 35, 51] });
+    t('   • Con papel de transferencia (carbón o grafito): pon el papel con la cara oscura hacia el lienzo,', 65);
+    t('     la hoja de la capa 2 encima, alinea las esquinas y repasa las líneas con un lápiz o un punzón.', 70);
+    t('   • Con acetato transparente: imprime la capa 2 en acetato, ponla encima como guía y marca', 76);
+    t('     los contornos con un lápiz suave o pinta mirando a través de ella.', 81);
+    t('3. Pinta las zonas de la capa 2. Las partes en blanco de esa hoja ya quedaron listas con la base.', 90, { size: 11, color: [28, 35, 51] });
+    t('Consejo: marca en el lienzo y en cada hoja dos esquinas opuestas para alinearlas siempre igual.', 100);
+  }
+
+  /* ---------- hojas de detalle ampliadas ---------- */
+  const ZOOM_M = 12, ZOOM_TOP = 30;
+  const zoomBox = (paper) => ({ w: paper.w - 2 * ZOOM_M, h: paper.h - ZOOM_TOP - ZOOM_M });
+  /**
+   * Elige las partes de la plantilla donde los números o las zonas son muy pequeños (y las caras),
+   * para imprimirlas ampliadas en hojas aparte. Coordenadas en mm del lienzo.
+   */
+  function pickZoomAreas(R, faces, paperName) {
+    const L = R.layout, paper = PAPERS[paperName] || PAPERS.a4, box = zoomBox(paper);
+    const items = R.placement.items;
+    const hard = items.filter((it) => it.leader || it.fs <= 5.5 * PT);
+    if (hard.length < 15 && !(faces && faces.length)) return null;
+    // Ampliación para que el número más pequeño quede de unos 8 pt (entre ×2 y ×4).
+    const mag = Math.max(2, Math.min(4, (8 * PT) / Math.max(4 * PT, Math.min(...hard.map((it) => it.fs).concat([5 * PT])))));
+    const ww = box.w / mag, wh = box.h / mag;
+    const clampWin = (cx, cy) => {
+      const x = L.page.w <= ww ? (L.page.w - ww) / 2 : Math.max(0, Math.min(L.page.w - ww, cx - ww / 2));
+      const y = L.page.h <= wh ? (L.page.h - wh) / 2 : Math.max(0, Math.min(L.page.h - wh, cy - wh / 2));
+      return { x, y, w: ww, h: wh };
+    };
+    const inside = (a, it) => it.x >= a.x && it.x <= a.x + a.w && it.y >= a.y && it.y <= a.y + a.h;
+    const areas = [];
+    const covered = new Uint8Array(hard.length);
+    const cover = (a) => hard.forEach((it, i) => { if (inside(a, it)) covered[i] = 1; });
+    // Caras primero (las más grandes), si no caben ya en otra hoja.
+    for (const f of (faces || []).slice().sort((a, b) => b.w * b.h - a.w * a.h)) {
+      if (areas.length >= 12) break;
+      const cx = f.x + f.w / 2, cy = f.y + f.h / 2;
+      if (areas.some((a) => cx > a.x && cx < a.x + a.w && cy > a.y && cy < a.y + a.h)) continue;
+      const a = clampWin(cx, cy); a.face = true; areas.push(a); cover(a);
+    }
+    const minGain = Math.max(10, Math.round(hard.length * 0.03));
+    const step = Math.min(ww, wh) / 4;
+    while (areas.length < 12) {
+      let best = null, bs = 0;
+      for (let y = 0; y <= Math.max(0, L.page.h - wh) + 0.01; y += step) {
+        for (let x = 0; x <= Math.max(0, L.page.w - ww) + 0.01; x += step) {
+          const a = clampWin(x + ww / 2, y + wh / 2);
+          let sc = 0;
+          hard.forEach((it, i) => { if (!covered[i] && inside(a, it)) sc++; });
+          if (sc > bs) { bs = sc; best = a; }
+        }
+      }
+      if (!best || bs < minGain) break;
+      areas.push(best); cover(best);
+    }
+    if (!areas.length) return null;
+    // Orden de lectura: de arriba abajo y de izquierda a derecha.
+    areas.sort((a, b) => (Math.abs(a.y - b.y) > wh / 2 ? a.y - b.y : a.x - b.x));
+    areas.forEach((a, i) => { a.label = String.fromCharCode(65 + i); });
+    const left = hard.length - covered.reduce((t, v) => t + v, 0);
+    return { R, areas, mag, paper: paperName, hard: hard.length, left };
+  }
+
+  function zoomPages(doc, Z, tplOps, style, paper) {
+    const { R, areas, mag } = Z, L = R.layout;
+    const box = zoomBox(paper);
+    const mmPerWork = L.img.w / R.w;
+    const zImg = doc.addForm(R.w, R.h, tplOps(R, mmPerWork * mag)); // líneas finas también ampliadas
+    const map = doc.addForm(R.w, R.h, tplOps(R, mmPerWork * 0.25));
+    const magTxt = fmt(mag, 1);
+    areas.forEach((a, i) => {
+      const p = doc.addPage(paper.w, paper.h);
+      const m = ZOOM_M, top = ZOOM_TOP;
+      p.text(`Detalle ${a.label}${a.face ? ' (cara)' : ''}, ampliado ×${magTxt}`, m, 14, 15, { bold: true, color: [28, 35, 51] });
+      p.text(`Hoja ${i + 1} de ${areas.length}. Mismos números y colores que la plantilla: úsala como guía al pintar esta parte.`, m, 21, 8.5, { color: [75, 84, 104] });
+      // Mapa pequeño con la parte marcada.
+      const mw = 34, ms = Math.min(mw / L.page.w, 22 / L.page.h), mx = paper.w - m - L.page.w * ms, my = 4;
+      p.save().clip(mx, my, L.page.w * ms, L.page.h * ms);
+      p.form(map, mx + L.img.x * ms, my + L.img.y * ms, L.img.w * ms, L.img.h * ms);
+      p.restore();
+      p.strokeColor([200, 204, 212]).lineWidth(0.2).rect(mx, my, L.page.w * ms, L.page.h * ms, 'S');
+      p.strokeColor([20, 107, 87]).lineWidth(0.5).rect(mx + a.x * ms, my + a.y * ms, a.w * ms, a.h * ms, 'S');
+      // Parte ampliada.
+      const ox = m - a.x * mag, oy = top - a.y * mag;
+      p.save().clip(m, top, box.w, box.h);
+      p.form(zImg, ox + L.img.x * mag, oy + L.img.y * mag, L.img.w * mag, L.img.h * mag);
+      if (style !== 'none' && style !== 'sketch') {
+        const small = style === 'small';
+        const vis = R.placement.items.filter((it) => it.x > a.x - 3 && it.x < a.x + a.w + 3 && it.y > a.y - 3 && it.y < a.y + a.h + 3);
+        p.strokeColor(LEADER_RGB).lineWidth(0.15).fillColor(LEADER_RGB);
+        for (const it of vis) {
+          if (!it.leader) continue;
+          const l = it.leader;
+          p.line(ox + l.x1 * mag, oy + l.y1 * mag, ox + l.x2 * mag, oy + l.y2 * mag);
+          p.circle(ox + l.x1 * mag, oy + l.y1 * mag, 0.45, 'f');
+        }
+        p.fillColor(small ? SMALL_RGB : NUM_RGB);
+        for (const it of vis) {
+          const pt = Math.max(7, Math.min(12, (it.fs * mag) / PT)) * (small ? 0.8 : 1);
+          p.text(String(it.n), ox + it.x * mag, oy + it.y * mag + (CAP_H * pt * PT) / 2, pt, { align: 'center' });
+        }
+      }
+      p.restore();
+      p.strokeColor([200, 204, 212]).lineWidth(0.25).rect(m, top, box.w, box.h, 'S');
+    });
+  }
+
+  C.exporter = { drawNumbers, legendCanvas, buildPdf, paintFor, mlText, pxFor, PAPERS, pickZoomAreas };
 })();
