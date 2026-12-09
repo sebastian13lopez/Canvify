@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Canvify</title>
+  <meta name="description" content="Convierte tu foto en una plantilla de pintura por números lista para imprimir. Todo ocurre en tu dispositivo.">
+  <meta name="theme-color" content="#F4F5F7">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="Canvify, volver al inicio">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="29" height="29" rx="7" fill="#fff" stroke="currentColor" stroke-width="2"/>
+        <path d="M2 19 C9 14 15 22 30 15" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M17 2 C15 9 21 12 18 18" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M2 19 C9 14 15 22 30 15 V30 H2 Z" fill="#17765F"/>
+        <circle cx="25" cy="8" r="3.2" fill="#F2B53A"/>
+        <text x="7" y="13" font-size="8" font-weight="700" fill="currentColor" font-family="Arial, sans-serif">1</text>
+      </svg>
+      <span>Canvify</span>
+    </a>
+    <ol class="steps" aria-label="Pasos">
+      <li data-step="1" aria-current="step"><span class="step-n">1</span><span class="step-t">Foto</span></li>
+      <li data-step="2"><span class="step-n">2</span><span class="step-t">Ajustes</span></li>
+      <li data-step="3"><span class="step-n">3</span><span class="step-t">Resultado</span></li>
+    </ol>
+  </header>
+
+  <main>
+    <!-- Paso 1: subir foto -->
+    <section id="view-upload" class="view view-upload">
+      <div class="hero-copy">
+        <h1>Tu foto, lista para pintar por números</h1>
+        <p class="lede">Sube una foto y Canvify la convierte en una plantilla numerada, con su leyenda de colores y al tamaño de tu lienzo. Todo pasa en tu dispositivo: la foto no se envía a ningún sitio.</p>
+
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Elegir una foto o arrastrarla aquí">
+          <p class="drop-title">Arrastra tu foto aquí</p>
+          <div class="drop-actions">
+            <label class="btn btn-primary">
+              Elegir foto
+              <input type="file" accept="image/*" id="file-input" class="visually-hidden">
+            </label>
+            <label class="btn btn-secondary only-touch">
+              Tomar foto
+              <input type="file" accept="image/*" capture="environment" id="camera-input" class="visually-hidden">
+            </label>
+          </div>
+          <p class="drop-hint">JPG, PNG o WebP. Las fotos de celular se ajustan solas.</p>
+        </div>
+        <p id="upload-error" class="error" role="alert" hidden></p>
+
+        <ul class="how">
+          <li><strong>Elige el nivel.</strong> Fácil, Intermedio o Alto, según cuánto detalle quieras pintar.</li>
+          <li><strong>Imprime la plantilla.</strong> En PDF al tamaño real de tu lienzo o dividida en hojas para tu impresora.</li>
+          <li><strong>Pinta cada número</strong> con el color que indica la leyenda.</li>
+        </ul>
+      </div>
+
+      <figure class="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 400 500" class="pbn-art">
+          <g class="zones" stroke="#A3AAB6" stroke-width="1.6" stroke-linejoin="round">
+            <path style="--c:#E3EFF7;--d:0" d="M0 0H400V250H0Z"/>
+            <path style="--c:#C4DDEE;--d:1" d="M0 0H400V96C330 120 250 80 170 104C110 122 50 96 0 112Z"/>
+            <path style="--c:#F2B53A;--d:2" d="M332 150a46 46 0 1 1-92 0a46 46 0 1 1 92 0Z"/>
+            <path style="--c:#FFFFFF;--d:3" d="M62 178c4-18 30-22 40-10c8-14 34-12 38 6c16 0 22 18 8 24H58c-12-4-10-20 4-20Z"/>
+            <path style="--c:#8FA3C8;--d:4" d="M0 262L84 168L138 222L222 136L318 236L400 194V320H0Z"/>
+            <path style="--c:#5B6FA8;--d:5" d="M222 136L318 236L262 250L230 196L196 230L138 222Z"/>
+            <path style="--c:#3E8E6A;--d:6" d="M0 300C80 254 168 284 240 268C300 255 356 272 400 258V360H0Z"/>
+            <path style="--c:#A9C46A;--d:7" d="M0 336C116 306 258 334 400 312V372H0Z"/>
+            <path style="--c:#3D4FC4;--d:8" d="M0 372H400V424C300 412 120 436 0 418Z"/>
+            <path style="--c:#9CC7E6;--d:9" d="M60 392C120 384 190 396 250 388C200 402 120 400 60 392Z"/>
+            <path style="--c:#C98F3D;--d:10" d="M0 418C120 436 300 412 400 424V500H0Z"/>
+            <path style="--c:#7A5132;--d:11" d="M0 462C90 448 220 476 400 456V500H0Z"/>
+          </g>
+          <g class="nums" font-family="Arial, Helvetica, sans-serif" font-size="15" fill="#6B7383" text-anchor="middle">
+            <text x="300" y="60">1</text><text x="120" y="140">2</text><text x="286" y="156">8</text>
+            <text x="104" y="196">3</text><text x="70" y="250">6</text><text x="256" y="214">9</text>
+            <text x="320" y="296">11</text><text x="200" y="334">7</text><text x="330" y="402">10</text>
+            <text x="156" y="397" font-size="11">4</text><text x="210" y="452">5</text><text x="300" y="486">12</text>
+          </g>
+        </svg>
+      </figure>
+    </section>
+
+    <!-- Pasos 2 y 3: ajustar y ver resultado -->
+    <section id="view-work" class="view view-work" hidden>
+      <div class="stage">
+        <div class="stage-bar">
+          <div class="tabs" role="tablist" aria-label="Vista">
+            <button role="tab" class="tab" data-tab="photo" aria-selected="true">Foto</button>
+            <button role="tab" class="tab" data-tab="template" disabled>Plantilla</button>
+            <button role="tab" class="tab" data-tab="color" disabled>Coloreada</button>
+            <button role="tab" class="tab" data-tab="compare" disabled>Comparar</button>
+            <button role="tab" class="tab" data-tab="legend" disabled>Leyenda</button>
+          </div>
+          <div class="zoom" aria-label="Zoom">
+            <button class="icon-btn" id="zoom-out" aria-label="Alejar">−</button>
+            <button class="icon-btn" id="zoom-fit" aria-label="Ver completa">⤢</button>
+            <button class="icon-btn" id="zoom-in" aria-label="Acercar">+</button>
+          </div>
+        </div>
+
+        <div class="viewport" id="viewport">
+          <div class="canvas-wrap" id="canvas-wrap">
+            <canvas id="cv-photo"></canvas>
+            <canvas id="cv-mask" class="layer"></canvas>
+            <canvas id="cv-template" class="layer" hidden></canvas>
+            <canvas id="cv-color" class="layer" hidden></canvas>
+            <canvas id="cv-heat" class="layer" hidden></canvas>
+            <div id="face-boxes" class="face-boxes" hidden></div>
+          </div>
+          <div class="side" id="side" hidden>
+            <div class="half"><canvas id="side-a"></canvas><span class="half-t">Original</span></div>
+            <div class="half"><canvas id="side-b"></canvas><span class="half-t">Resultado</span></div>
+          </div>
+          <canvas id="cv-sharp" class="sharp-layer" hidden aria-hidden="true"></canvas>
+          <div class="cmp-bar" id="cmp-bar" hidden>
+            <div class="seg" role="group" aria-label="Modo de comparación">
+              <button type="button" class="seg-btn" data-cmp="slide" aria-pressed="true">Deslizar</button>
+              <button type="button" class="seg-btn" data-cmp="side">Lado a lado</button>
+              <button type="button" class="seg-btn" data-cmp="overlay">Superponer</button>
+              <button type="button" class="seg-btn" data-cmp="diff">Diferencias</button>
+            </div>
+            <label class="cmp-op" id="cmp-op-wrap" hidden>Opacidad del resultado <input type="range" id="cmp-op" min="0" max="100" value="50"></label>
+            <button type="button" class="btn btn-secondary btn-sm" id="cmp-worst" hidden>Ir a la zona que más difiere</button>
+            <div class="face-chips" id="face-chips" hidden></div>
+          </div>
+          <div class="cmp-split" id="cmp-split" hidden>
+            <span class="cmp-split-line" aria-hidden="true"></span>
+            <span class="cmp-tag cmp-tag-a" aria-hidden="true">Original</span>
+            <span class="cmp-tag cmp-tag-b" aria-hidden="true">Resultado</span>
+            <button type="button" class="cmp-handle" id="cmp-handle" role="slider" aria-label="Deslizar para comparar la foto con el resultado"
+              aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+          <canvas id="frame-cv" class="frame-cv" tabindex="0" aria-label="Lienzo: arrastra la foto para acomodarla; usa las flechas para moverla y + o − para cambiar su tamaño" hidden></canvas>
+          <div id="legend-view" class="legend-view" hidden></div>
+          <p class="viewport-hint" id="viewport-hint">Arrastra para moverte, usa la rueda o pellizca para hacer zoom.</p>
+        </div>
+
+        <div class="brushbar" id="framebar" hidden>
+          <span class="brushbar-t" id="frame-help">Arrastra la foto para acomodarla en el lienzo. Acerca o aleja con la rueda, pellizcando o con el control.</span>
+          <label class="brush-size">Tamaño <input type="range" id="frame-zoom" min="30" max="400" step="1" value="100"></label>
+          <button class="btn btn-ghost btn-sm" id="frame-reset">Centrar</button>
+          <button class="btn btn-primary btn-sm" id="frame-done">Listo</button>
+        </div>
+
+        <div class="brushbar" id="brushbar" hidden>
+          <span class="brushbar-t">Pinta sobre lo que quieres conservar con más detalle.</span>
+          <div class="seg" role="group" aria-label="Herramienta">
+            <button class="seg-btn" data-tool="brush" aria-pressed="true">Pincel</button>
+            <button class="seg-btn" data-tool="erase" aria-pressed="false">Borrar</button>
+          </div>
+          <label class="brush-size">Tamaño <input type="range" id="brush-size" min="1" max="12" value="4"></label>
+          <button class="btn btn-ghost btn-sm" id="mask-clear">Quitar todo</button>
+          <button class="btn btn-primary btn-sm" id="brush-done">Listo</button>
+        </div>
+      </div>
+
+      <aside class="panel" id="panel">
+        <div class="photo-meta">
+          <span id="photo-name" class="photo-name"></span>
+          <button class="link-btn" id="change-photo">Cambiar foto</button>
+        </div>
+
+        <form id="settings" class="settings" novalidate>
+          <fieldset class="block">
+            <legend class="block-t">Nivel de detalle</legend>
+            <div class="levels">
+              <label class="level">
+                <input type="radio" name="level" value="facil">
+                <span class="level-n">18</span>
+                <span class="level-name">Fácil</span>
+                <span class="level-d">Zonas grandes. Ideal para empezar.</span>
+              </label>
+              <label class="level">
+                <input type="radio" name="level" value="intermedio" checked>
+                <span class="level-n">30</span>
+                <span class="level-name">Intermedio</span>
+                <span class="level-d">Buen equilibrio entre detalle y facilidad.</span>
+              </label>
+              <label class="level">
+                <input type="radio" name="level" value="alto">
+                <span class="level-n">36</span>
+                <span class="level-name">Alto</span>
+                <span class="level-d">Más detalle, zonas más pequeñas.</span>
+              </label>
+              <label class="level">
+                <input type="radio" name="level" value="maximo">
+                <span class="level-n">48</span>
+                <span class="level-name">Máximo detalle</span>
+                <span class="level-d">Lo más parecido a la foto. Para pintores con paciencia.</span>
+              </label>
+            </div>
+            <p class="level-note" id="level-note" hidden>Usando ajustes personalizados.</p>
+          </fieldset>
+
+          <fieldset class="block">
+            <legend class="block-t">Tamaño del lienzo</legend>
+            <div class="chips" id="size-chips">
+              <button type="button" class="chip" data-size="30x40">30 × 40 cm</button>
+              <button type="button" class="chip" data-size="40x50" aria-pressed="true">40 × 50 cm</button>
+              <button type="button" class="chip" data-size="50x70">50 × 70 cm</button>
+              <button type="button" class="chip" data-size="custom">Otro</button>
+            </div>
+            <div class="custom-size" id="custom-size" hidden>
+              <label>Ancho <input type="number" id="cw" min="10" max="200" step="1" value="40" inputmode="numeric"> cm</label>
+              <span aria-hidden="true">×</span>
+              <label>Alto <input type="number" id="ch" min="10" max="200" step="1" value="50" inputmode="numeric"> cm</label>
+            </div>
+            <div class="row2">
+              <div class="seg" role="group" aria-label="Orientación">
+                <button type="button" class="seg-btn" data-orient="portrait">Vertical</button>
+                <button type="button" class="seg-btn" data-orient="landscape">Horizontal</button>
+              </div>
+              <div class="seg" role="group" aria-label="Encuadre">
+                <button type="button" class="seg-btn" data-fit="cover" aria-pressed="true">Llenar lienzo</button>
+                <button type="button" class="seg-btn" data-fit="contain">Foto completa</button>
+              </div>
+            </div>
+            <p class="field-help" id="fit-help">La foto se recorta un poco para llenar todo el lienzo.</p>
+            <div class="row2">
+              <button type="button" class="btn btn-secondary btn-sm" id="frame-open">Acomodar la foto</button>
+              <span class="mask-state" id="frame-state">Centrada</span>
+            </div>
+          </fieldset>
+
+          <fieldset class="block" id="detail-block">
+            <legend class="block-t">Detalles importantes</legend>
+            <label class="check check-first">
+              <input type="checkbox" id="faces-on" checked>
+              <span>Cuidar las caras: zonas más pequeñas, ojos, cejas, nariz y boca protegidos y colores propios para la piel</span>
+            </label>
+            <div class="row2">
+              <button type="button" class="btn btn-secondary btn-sm" id="face-add">Añadir cara</button>
+              <span class="mask-state" id="faces-state">Buscando caras…</span>
+            </div>
+            <p class="field-help" id="faces-help">Las caras encontradas se ven con un recuadro en la pestaña Foto. Arrastra un recuadro para moverlo, tira de su esquina para cambiar el tamaño o quítalo con ×.</p>
+            <label class="check">
+              <input type="checkbox" id="ai-sharp">
+              <span>Limpiar con IA las fotos pequeñas o muy comprimidas</span>
+            </label>
+            <p class="field-help" id="ai-sharp-help">Para capturas de pantalla y fotos de WhatsApp o redes: quita el ruido y los cuadritos del JPEG y deja bordes nítidos, con menos zonas sueltas. No inventa detalles, pero las líneas pueden quedar algo más marcadas que en la foto. Se hace en tu equipo.</p>
+            <label class="check">
+              <input type="checkbox" id="ai-subject" checked>
+              <span>Más detalle en la persona o el objeto principal y un fondo más sencillo</span>
+            </label>
+            <p class="field-help">Con el pincel puedes marcar otras cosas que quieras conservar con más detalle (aretes, cadenas, letras).</p>
+            <div class="row2">
+              <button type="button" class="btn btn-secondary btn-sm" id="brush-open">Marcar detalles</button>
+              <span class="mask-state" id="mask-state">Nada marcado</span>
+            </div>
+            <span class="field-label" id="detail-label">Conservar detalles</span>
+            <div class="seg seg-wide" role="group" aria-labelledby="detail-label">
+              <button type="button" class="seg-btn" data-detail="0">Bajo</button>
+              <button type="button" class="seg-btn" data-detail="1" aria-pressed="true">Medio</button>
+              <button type="button" class="seg-btn" data-detail="2">Alto</button>
+            </div>
+            <p class="field-help">Cuántas líneas finas y brillos pequeños se protegen. Si salen demasiadas zonas, bájalo.</p>
+            <label class="check">
+              <input type="checkbox" id="keep-details" checked>
+              <span>Conservar automáticamente los detalles pequeños con mucho contraste (brillos, piercings)</span>
+            </label>
+          </fieldset>
+
+          <details class="block advanced" id="advanced">
+            <summary>Ajustes avanzados</summary>
+            <div class="slider">
+              <label for="p-k">Número de colores <output id="o-k">30</output></label>
+              <input type="range" id="p-k" min="6" max="64" step="1" value="30">
+            </div>
+            <div class="slider">
+              <label for="p-min">Tamaño mínimo de zona <output id="o-min">50 px</output></label>
+              <input type="range" id="p-min" min="5" max="400" step="5" value="50">
+              <small class="field-help" id="min-help"></small>
+            </div>
+            <div class="slider">
+              <span class="field-label" id="smooth-label">Suavizado</span>
+              <div class="seg seg-wide" role="group" aria-labelledby="smooth-label">
+                <button type="button" class="seg-btn" data-smooth="auto" aria-pressed="true">Automático</button>
+                <button type="button" class="seg-btn" data-smooth="0">Nada</button>
+                <button type="button" class="seg-btn" data-smooth="1">Suave</button>
+                <button type="button" class="seg-btn" data-smooth="2">Medio</button>
+                <button type="button" class="seg-btn" data-smooth="3">Fuerte</button>
+              </div>
+              <small class="field-help">Quita el grano. En automático, Canvify mide el grano de cada foto y elige la fuerza; las líneas y brillos detectados no se suavizan.</small>
+            </div>
+            <div class="slider">
+              <label for="p-clean">Limpieza <output id="o-clean">Ligera</output></label>
+              <input type="range" id="p-clean" min="0" max="3" step="1" value="1">
+              <small class="field-help">Elimina puntitos sueltos.</small>
+            </div>
+          </details>
+
+          <div class="block dev-engine" id="dev-engine" hidden>
+            <span class="field-label" id="engine-label">Motor (modo desarrollo)</span>
+            <div class="seg seg-wide" role="group" aria-labelledby="engine-label">
+              <button type="button" class="seg-btn" data-engine="v2" aria-pressed="true">Nuevo</button>
+              <button type="button" class="seg-btn" data-engine="v1">Anterior</button>
+            </div>
+          </div>
+
+          <div class="stale" id="stale" hidden>Cambiaste los ajustes. Actualiza la plantilla para verlos.</div>
+          <button type="submit" class="btn btn-primary btn-block" id="run-btn">Crear plantilla</button>
+        </form>
+
+        <section class="results" id="results" hidden aria-live="polite">
+          <h2 class="block-t">Tu plantilla</h2>
+          <dl class="stats">
+            <div><dt>Zonas para pintar</dt><dd id="s-zones">—</dd></div>
+            <div><dt>Colores</dt><dd id="s-colors">—</dd></div>
+            <div><dt>Dificultad</dt><dd id="s-diff">—</dd></div>
+            <div><dt>Pintura total</dt><dd id="s-paint">—</dd></div>
+            <div class="stat-wide"><dt>Fidelidad con la foto</dt><dd id="s-fid">—</dd></div>
+          </dl>
+          <p class="field-help" id="s-fid-help"></p>
+          <p class="field-help" id="s-note"></p>
+
+          <h3 class="sub-t" id="style-label">Estilo de la plantilla</h3>
+          <div class="seg seg-wide seg-2rows" role="group" aria-labelledby="style-label">
+            <button type="button" class="seg-btn" data-tstyle="numbers" aria-pressed="true">Con números</button>
+            <button type="button" class="seg-btn" data-tstyle="small">Números discretos</button>
+            <button type="button" class="seg-btn" data-tstyle="none">Solo contornos</button>
+            <button type="button" class="seg-btn" data-tstyle="sketch">Boceto</button>
+          </div>
+          <p class="field-help" id="tstyle-help">La plantilla clásica: cada zona lleva el número de su color.</p>
+
+          <h3 class="sub-t">Descargar en PDF</h3>
+          <div class="seg seg-wide" role="group" aria-label="Formato de impresión">
+            <button type="button" class="seg-btn" data-paper="full" aria-pressed="true">Tamaño real</button>
+            <button type="button" class="seg-btn" data-paper="a4">Hojas A4</button>
+            <button type="button" class="seg-btn" data-paper="letter">Hojas Carta</button>
+          </div>
+          <p class="field-help" id="paper-help">Una hoja del tamaño del lienzo, para llevar a una imprenta.</p>
+          <div class="checks">
+            <label class="check"><input type="checkbox" id="pdf-template" checked><span>Plantilla</span></label>
+            <label class="check"><input type="checkbox" id="pdf-color" checked><span>Vista coloreada</span></label>
+            <label class="check"><input type="checkbox" id="pdf-legend" checked><span>Leyenda</span></label>
+          </div>
+          <button class="btn btn-primary btn-block" id="dl-pdf">Descargar PDF</button>
+
+          <h3 class="sub-t">Descargar imágenes PNG</h3>
+          <div class="png-row">
+            <button class="btn btn-secondary btn-sm" data-png="template">Plantilla</button>
+            <button class="btn btn-secondary btn-sm" data-png="color">Coloreada</button>
+            <button class="btn btn-secondary btn-sm" data-png="legend">Leyenda</button>
+          </div>
+        </section>
+      </aside>
+    </section>
+  </main>
+
+  <div class="progress" id="progress" hidden role="dialog" aria-modal="true" aria-labelledby="progress-stage">
+    <div class="progress-card">
+      <p class="progress-stage" id="progress-stage">Preparando…</p>
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar"><span id="progress-fill"></span></div>
+      <p class="progress-sub" id="progress-sub">Tu foto se procesa aquí mismo, en tu dispositivo.</p>
+      <button class="btn btn-ghost btn-sm" id="progress-cancel">Cancelar</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="js/engine.js"></script>
+  <script src="js/colors.js"></script>
+  <script src="js/placement.js"></script>
+  <script src="js/pdf.js"></script>
+  <script src="js/vector.js"></script>
+  <script src="js/compare.js"></script>
+  <script src="js/faces.js"></script>
+  <script src="js/upscale.js"></script>
+  <script src="js/exporter.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

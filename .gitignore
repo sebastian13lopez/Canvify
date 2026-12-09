@@ -1,0 +1,5 @@
+.claude/
+# Imágenes de prueba (incluyen fotos de terceros)
+comparacion/
+__pycache__/
+*.pyc
